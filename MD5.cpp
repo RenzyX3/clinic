@@ -96,7 +96,7 @@ void MD5::update(const char* input, std::size_t length) {
 
 void MD5::update(const unsigned char* input, std::size_t length) {
     if (finalized) {
-        throw std::logic_error("MD5 is already finalized.");
+        throw std::logic_error("Вычисление MD5 уже завершено.");
     }
     std::size_t index = (count[0] >> 3) & 63;
     std::uint64_t total = (std::uint64_t(count[1]) << 32) | count[0];

@@ -7,7 +7,7 @@
 Ticket::Ticket(int n, int d, int m, int y, int h, int min, Doctor* doc, Patient* pat)
     : number(n), doctor(doc), patient(pat) {
     if (!doc || !pat || n <= 0) {
-        throw Clinic::DataError("Invalid ticket.");
+        throw Clinic::DataError("Некорректный талон.");
     }
     setDate(d, m, y);
     setTime(h, min);
@@ -15,7 +15,7 @@ Ticket::Ticket(int n, int d, int m, int y, int h, int min, Doctor* doc, Patient*
 
 void Ticket::setDate(int d, int m, int y) {
     if (!validDate(d, m, y)) {
-        throw Clinic::DataError("Invalid date.");
+        throw Clinic::DataError("Некорректная дата.");
     }
     day = d;
     month = m;
@@ -24,7 +24,7 @@ void Ticket::setDate(int d, int m, int y) {
 
 void Ticket::setTime(int h, int min) {
     if (!validTime(h, min)) {
-        throw Clinic::DataError("Invalid time.");
+        throw Clinic::DataError("Некорректное время.");
     }
     hour = h;
     minute = min;
@@ -35,8 +35,8 @@ void Ticket::displayTicket() const {
 }
 
 void Ticket::displayTicket(std::ostream& out) const {
-    out << "Ticket #" << number << "\nDate: " << day << '/' << month << '/' << year << "\nTime: " << hour
-        << ':' << minute << "\nDoctor: " << doctor->getLastName() << "\nPatient: " << patient->getLastName()
+    out << "Талон №" << number << "\nДата: " << day << '/' << month << '/' << year << "\nВремя: " << hour
+        << ':' << minute << "\nВрач: " << doctor->getLastName() << "\nПациент: " << patient->getLastName()
         << '\n';
 }
 

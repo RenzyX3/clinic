@@ -3,5 +3,5 @@
 
 void Doctor::displayInfo() const {
     User::displayInfo();
-    std::cout << "Specialization: " << specialization << '\n';
+    std::cout << "Специализация: " << specialization << '\n';
 }

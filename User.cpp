@@ -2,6 +2,6 @@
 #include <iostream>
 
 void User::displayInfo() const {
-    std::cout << "User ID: " << userID << "\nName: " << firstName << ' ' << lastName << ' ' << surname
+    std::cout << "Идентификатор пользователя: " << userID << "\nФИО: " << firstName << ' ' << lastName << ' ' << surname
               << '\n';
 }

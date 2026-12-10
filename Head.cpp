@@ -2,5 +2,5 @@
 #include <iostream>
 
 void Head::displayInfo() const {
-    std::cout << "User ID: " << userID << '\n';
+    std::cout << "Идентификатор пользователя: " << userID << '\n';
 }

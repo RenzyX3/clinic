@@ -2,14 +2,9 @@
 #include <algorithm>
 #include <stdexcept>
 #include <filesystem>
-#ifdef _WIN32
+
 #include <windows.h>
-#else
-#include <unistd.h>
-#ifdef __APPLE__
-#include <mach-o/dyld.h>
-#endif
-#endif
+
 #include <fstream>
 #include <vector>
 #include <string>
@@ -79,13 +74,9 @@ void conductAppointment(Doctor* doctor, const std::vector<Ticket>& tickets, std:
 // main
 
 bool isConsole() {
-#ifdef _WIN32
     DWORD mode;
     return GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &mode) &&
            GetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), &mode);
-#else
-    return isatty(STDIN_FILENO) && isatty(STDOUT_FILENO);
-#endif
 }
 
 void clearConsole() {
@@ -93,7 +84,6 @@ void clearConsole() {
         return;
     }
     std::cout.flush();
-#ifdef _WIN32
     HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
     CONSOLE_SCREEN_BUFFER_INFO info;
     if (!GetConsoleScreenBufferInfo(output, &info)) {
@@ -104,36 +94,24 @@ void clearConsole() {
     FillConsoleOutputCharacterW(output, L' ', size, start, &written);
     FillConsoleOutputAttribute(output, info.wAttributes, size, start, &written);
     SetConsoleCursorPosition(output, start);
-#else
-    std::cout << "\033[2J\033[3J\033[H" << std::flush;
-#endif
 }
 
 void waitForEnter() {
     if (!isConsole() || !std::cin) {
         return;
     }
-    std::cout << "\nPress Enter to return to the menu..." << std::flush;
+    std::cout << "\nНажмите Enter для возврата в меню..." << std::flush;
     std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
     std::cin.get();
 }
 
 int runProgram() {
-#ifdef _WIN32
+
     SetConsoleCP(CP_UTF8);
     SetConsoleOutputCP(CP_UTF8);
     wchar_t path[32768]{};
     GetModuleFileNameW(nullptr, path, 32768);
     std::filesystem::current_path(std::filesystem::path(path).parent_path());
-#elif defined(__APPLE__)
-    uint32_t size = 0;
-    _NSGetExecutablePath(nullptr, &size);
-    std::vector<char> path(size);
-    if (_NSGetExecutablePath(path.data(), &size) != 0) {
-        throw Clinic::FileError("Cannot locate executable.");
-    }
-    std::filesystem::current_path(std::filesystem::canonical(path.data()).parent_path());
-#endif
     currentID = loadCurrentID();
     std::vector<Person*> users;
 
@@ -211,7 +189,7 @@ int runProgram() {
                 break;
 
             case 5:
-                std::cout << "Exiting the system.\n";
+                std::cout << "Выход из системы.\n";
                 saveDoctorsToFile(doctors);
                 savePatientsToFile(patients);
                 saveTicketsToFile(tickets);
@@ -222,7 +200,7 @@ int runProgram() {
                 }
                 return 0;
             default:
-                std::cout << "Invalid choice. Try again.\n";
+                std::cout << "Неверный выбор. Попробуйте снова.\n";
                 waitForEnter();
                 continue;
         }
@@ -230,7 +208,7 @@ int runProgram() {
         try {
             Person* currentUser = login(role, users);
             if (!currentUser) {
-                std::cout << "Login failed. Try again.\n";
+                std::cout << "Ошибка входа. Попробуйте снова.\n";
                 waitForEnter();
                 continue;
             }
@@ -267,7 +245,7 @@ void clearInput() {
     if (std::cin.fail()) {
         std::cin.clear();
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-        std::cout << "Invalid input. Please try again.\n";
+        std::cout << "Неверный ввод. Попробуйте снова.\n";
     }
 }
 
@@ -286,10 +264,10 @@ int getInteger() {
             }
             return std::stoi(number);
         } catch (const std::exception&) {
-            std::cout << "This is not an integer. Please enter again: ";
+            std::cout << "Это не целое число. Повторите ввод: ";
         }
     }
-    throw Clinic::InputError("Input closed.");
+    throw Clinic::InputError("Ввод завершён.");
 }
 
 bool fileExists(const std::string& filename) {
@@ -302,7 +280,7 @@ bool fileExists(const std::string& filename) {
 void saveDoctorsToFile(const std::vector<Doctor*>& doctors) {
     std::ofstream file("doctors.txt");
     if (!file.is_open()) {
-        throw Clinic::FileError("Error opening file for saving doctors.");
+        throw Clinic::FileError("Ошибка открытия файла для сохранения врачей.");
     }
 
     for (const auto& doctor : doctors) {
@@ -312,11 +290,11 @@ void saveDoctorsToFile(const std::vector<Doctor*>& doctors) {
 
     file.flush();
     if (!file) {
-        throw Clinic::FileError("Error saving doctors.txt.");
+        throw Clinic::FileError("Ошибка сохранения doctors.txt.");
     }
     file.close();
     if (!file) {
-        throw Clinic::FileError("Error saving doctors.txt.");
+        throw Clinic::FileError("Ошибка сохранения doctors.txt.");
     }
 }
 
@@ -326,7 +304,7 @@ std::string readText(const std::string& prompt) {
     std::cout << prompt;
     std::string value;
     if (!(std::cin >> value)) {
-        throw Clinic::InputError("Input closed.");
+        throw Clinic::InputError("Ввод завершён.");
     }
     return value;
 }
@@ -335,13 +313,13 @@ void checkOutput(std::ofstream& file) {
     file.flush();
     file.close();
     if (!file) {
-        throw Clinic::FileError("Error saving file.");
+        throw Clinic::FileError("Ошибка сохранения файла.");
     }
 }
 
 void checkInput(std::ifstream& file, const std::string& filename) {
     if (!file.is_open() && std::filesystem::exists(filename)) {
-        throw Clinic::FileError("Error opening " + filename + ".");
+        throw Clinic::FileError("Ошибка открытия " + filename + ".");
     }
     file.exceptions(std::ios::badbit);
 }
@@ -351,7 +329,7 @@ int loadCurrentID() {
     std::ifstream file("id.txt");
     checkInput(file, "id.txt");
     if (file && (!(file >> id) || id < 3)) {
-        throw Clinic::DataError("Invalid id.txt.");
+        throw Clinic::DataError("Некорректные данные в id.txt.");
     }
     return id;
 }
@@ -366,7 +344,7 @@ int extractNumericID(const std::string& id) {
     std::size_t end = 0;
     int result = std::stoi(id, &end);
     if (end != id.size()) {
-        throw Clinic::DataError("Invalid user ID.");
+        throw Clinic::DataError("Некорректный идентификатор пользователя.");
     }
     return result;
 }
@@ -382,11 +360,11 @@ std::vector<Doctor*> loadDoctorsFromFile() {
         }
         std::istringstream row(line);
         if (!(row >> id >> hash >> first >> last >> specialty) || (row >> std::ws, !row.eof())) {
-            throw Clinic::DataError("Invalid doctors.txt.");
+            throw Clinic::DataError("Некорректные данные в doctors.txt.");
         }
         for (auto item : result) {
             if (item->getUserID() == id) {
-                throw Clinic::DataError("Duplicate doctor ID.");
+                throw Clinic::DataError("Повторяющийся идентификатор врача.");
             }
         }
         result.push_back(Clinic::ApplicationState::instance().users.create<Doctor>(id, hash, first, last,
@@ -415,11 +393,11 @@ std::vector<Patient*> loadPatientsFromFile() {
         }
         std::istringstream row(line);
         if (!(row >> id >> hash >> first >> last >> middle) || (row >> std::ws, !row.eof())) {
-            throw Clinic::DataError("Invalid patients.txt.");
+            throw Clinic::DataError("Некорректные данные в patients.txt.");
         }
         for (auto item : result) {
             if (item->getUserID() == id) {
-                throw Clinic::DataError("Duplicate patient ID.");
+                throw Clinic::DataError("Повторяющийся идентификатор пациента.");
             }
         }
         result.push_back(
@@ -449,7 +427,7 @@ std::vector<Ticket> loadTicketsFromFile(const std::vector<Doctor*>& doctors,
         std::istringstream row(line);
         Clinic::TicketData data;
         if (!(row >> data) || (row >> std::ws, !row.eof())) {
-            throw Clinic::DataError("Invalid tickets.txt.");
+            throw Clinic::DataError("Некорректные данные в tickets.txt.");
         }
         Doctor* doctor = nullptr;
         Patient* patient = nullptr;
@@ -465,7 +443,7 @@ std::vector<Ticket> loadTicketsFromFile(const std::vector<Doctor*>& doctors,
         }
         for (const auto& item : result) {
             if (item.getNumber() == data.getNumber()) {
-                throw Clinic::DataError("Duplicate ticket.");
+                throw Clinic::DataError("Повторяющийся талон.");
             }
         }
         result.push_back(data.toTicket(doctor, patient));
@@ -515,7 +493,7 @@ void loadMedcards(std::vector<Medcard>& cards, const std::vector<Doctor*>& docto
         if (!(row >> std::quoted(first) >> std::quoted(last) >> std::quoted(middle) >> d >> m >> y >> h >>
               min >> id >> std::quoted(diagnosis)) ||
             (row >> std::ws, !row.eof())) {
-            throw Clinic::DataError("Invalid medcards.txt.");
+            throw Clinic::DataError("Некорректные данные в medcards.txt.");
         }
         Doctor* doctor = nullptr;
         for (auto item : doctors) {
@@ -530,19 +508,19 @@ void loadMedcards(std::vector<Medcard>& cards, const std::vector<Doctor*>& docto
             }
         }
         if (!doctor || !card) {
-            throw Clinic::DataError("Invalid medical record reference.");
+            throw Clinic::DataError("Некорректная ссылка в медицинской записи.");
         }
         card->addZapis(Zapis(d, m, y, h, min, doctor, diagnosis));
     }
 }
 
 void displayRoleSelectionMenu() {
-    std::cout << "\nSelect your role:\n1. Admin\n2. Registrator\n3. Doctor\n4. Patient\n5. Exit\nEnter your "
-                 "choice: ";
+    std::cout << "\nВыберите роль:\n1. Администратор\n2. Регистратор\n3. Врач\n4. Пациент\n5. Выход\nВведите "
+                 "номер пункта: ";
 }
 
 Person* login(const std::string& role, const std::vector<Person*>& users) {
-    std::string id = readText("Enter ID: "), password = readText("Enter Password: ");
+    std::string id = readText("Введите идентификатор: "), password = readText("Введите пароль: ");
     for (auto user : users) {
         bool correctRole = (role == "admin" && dynamic_cast<Admin*>(user)) ||
                            (role == "registrator" && dynamic_cast<Registrator*>(user)) ||
@@ -563,35 +541,35 @@ void adminMenu(Admin* admin, std::vector<Doctor*>& doctors, std::vector<Person*>
         }
         firstScreen = false;
         clearConsole();
-        std::cout << "\nAdmin Menu:\n1. Add Doctor\n2. Edit Doctor\n3. Delete Doctor\n4. View Doctor\n5. "
-                     "Logout\nEnter your choice: ";
+        std::cout << "\nМеню администратора:\n1. Добавить врача\n2. Редактировать врача\n3. Удалить врача\n4. Просмотреть данные врача\n5. "
+                     "Выйти из учётной записи\nВведите номер пункта: ";
         int choice = getInteger();
         if (choice == 5) {
             return;
         }
         if (choice == 1) {
-            std::string password = readText("Enter Password: ");
-            std::string first = readText("Enter First Name: "), last = readText("Enter Last Name: ");
-            std::string specialty = readText("Enter Specialization: ");
+            std::string password = readText("Введите пароль: ");
+            std::string first = readText("Введите имя: "), last = readText("Введите фамилию: ");
+            std::string specialty = readText("Введите специализацию: ");
             auto doctor = Clinic::ApplicationState::instance().users.create<Doctor>(generateID(), password,
                                                                                     first, last, specialty);
             doctors.push_back(doctor);
             users.push_back(doctor);
             admin->addDoctor(doctor);
-            std::cout << "Generated ID: " << doctor->getUserID() << "\nDoctor added successfully.\n";
+            std::cout << "Присвоенный идентификатор: " << doctor->getUserID() << "\nВрач успешно добавлен.\n";
         } else if (choice >= 2 && choice <= 4) {
-            auto doctor = admin->viewDoctor(readText("Enter doctor last name: "));
+            auto doctor = admin->viewDoctor(readText("Введите фамилию врача: "));
             if (!doctor) {
-                std::cout << "Doctor not found.\n";
+                std::cout << "Врач не найден.\n";
                 continue;
             }
             doctor->displayInfo();
             if (choice == 2) {
-                std::string first = readText("Enter new first name: "),
-                            last = readText("Enter new last name: ");
-                std::string specialty = readText("Enter new specialization: ");
+                std::string first = readText("Введите новое имя: "),
+                            last = readText("Введите новую фамилию: ");
+                std::string specialty = readText("Введите новую специализацию: ");
                 admin->editDoctor(doctor, first, last, specialty);
-                std::cout << "Doctor updated successfully.\n";
+                std::cout << "Данные врача успешно обновлены.\n";
             } else if (choice == 3) {
                 bool linked = false;
                 for (const auto& t : *allTickets) {
@@ -607,17 +585,17 @@ void adminMenu(Admin* admin, std::vector<Doctor*>& doctors, std::vector<Person*>
                     }
                 }
                 if (linked) {
-                    std::cout << "Cannot delete doctor with tickets or medical records.\n";
+                    std::cout << "Нельзя удалить врача, у которого есть талоны или медицинские записи.\n";
                     continue;
                 }
                 admin->deleteDoctor(doctor);
                 doctors.erase(std::remove(doctors.begin(), doctors.end(), doctor), doctors.end());
                 users.erase(std::remove(users.begin(), users.end(), doctor), users.end());
                 Clinic::ApplicationState::instance().users.remove(doctor);
-                std::cout << "Doctor deleted successfully.\n";
+                std::cout << "Врач успешно удалён.\n";
             }
         } else {
-            std::cout << "Invalid choice.\n";
+            std::cout << "Неверный выбор.\n";
             continue;
         }
         saveDoctorsToFile(doctors);
@@ -627,7 +605,7 @@ void adminMenu(Admin* admin, std::vector<Doctor*>& doctors, std::vector<Person*>
 
 void createTicket(std::vector<Ticket>& tickets, const std::vector<Doctor*>& doctors,
                   const std::vector<Patient*>& patients) {
-    std::string patientID = readText("Enter patient ID: "), doctorID = readText("Enter doctor ID: ");
+    std::string patientID = readText("Введите идентификатор пациента: "), doctorID = readText("Введите идентификатор врача: ");
     Doctor* doctor = nullptr;
     Patient* patient = nullptr;
     for (auto d : doctors) {
@@ -641,18 +619,18 @@ void createTicket(std::vector<Ticket>& tickets, const std::vector<Doctor*>& doct
         }
     }
     if (!doctor || !patient) {
-        throw Clinic::DataError("Doctor or patient not found.");
+        throw Clinic::DataError("Врач или пациент не найден.");
     }
-    std::cout << "Enter date (day month year): ";
+    std::cout << "Введите дату (день месяц год): ";
     int day = getInteger(), month = getInteger(), year = getInteger();
-    std::cout << "Enter time (hour minute): ";
+    std::cout << "Введите время (час минута): ";
     int hour = getInteger(), minute = getInteger();
     int number = 1;
     for (const auto& t : tickets) {
         number = std::max(number, t.getNumber() + 1);
         if (t.getDay() == day && t.getMonth() == month && t.getYear() == year && t.getHour() == hour &&
             t.getMinute() == minute && (t.getDoctor() == doctor || t.getPatient() == patient)) {
-            throw Clinic::DataError("This time is already booked.");
+            throw Clinic::DataError("Это время уже занято.");
         }
     }
     tickets.emplace_back(number, day, month, year, hour, minute, doctor, patient);
@@ -663,7 +641,7 @@ void createTicket(std::vector<Ticket>& tickets, const std::vector<Doctor*>& doct
            << day << '.' << month << '.' << year << ' ' << hour << ':' << minute
            << "\nDoctor: " << doctor->getLastName() << "\nPatient: " << patient->getLastName() << '\n';
     checkOutput(report);
-    std::cout << "Ticket created successfully.\n";
+    std::cout << "Талон успешно создан.\n";
 }
 
 void registratorMenu(Registrator* reg, std::vector<Ticket>& tickets, std::vector<Doctor*>& doctors,
@@ -676,8 +654,8 @@ void registratorMenu(Registrator* reg, std::vector<Ticket>& tickets, std::vector
         firstScreen = false;
         clearConsole();
         std::cout
-            << "\nRegistrator Menu:\n1. Add Patient\n2. Edit Patient\n3. Delete Patient\n4. View Patient\n"
-               "5. Create Ticket\n6. View All Appointments\n7. Search Doctor\n8. Logout\nEnter your choice: ";
+            << "\nМеню регистратора:\n1. Добавить пациента\n2. Редактировать пациента\n3. Удалить пациента\n4. Просмотреть данные пациента\n"
+               "5. Создать талон\n6. Просмотреть все записи на приём\n7. Найти врача\n8. Выйти из учётной записи\nВведите номер пункта: ";
         int choice = getInteger();
         if (choice == 8) {
             return;
@@ -693,7 +671,7 @@ void registratorMenu(Registrator* reg, std::vector<Ticket>& tickets, std::vector
             continue;
         }
         if (choice == 7) {
-            std::string name = readText("Enter doctor last name: ");
+            std::string name = readText("Введите фамилию врача: ");
             bool found = false;
             for (auto d : doctors) {
                 if (d->getLastName() == name) {
@@ -702,17 +680,17 @@ void registratorMenu(Registrator* reg, std::vector<Ticket>& tickets, std::vector
                 }
             }
             if (!found) {
-                std::cout << "Doctor not found.\n";
+                std::cout << "Врач не найден.\n";
             }
             continue;
         }
         if (choice == 1) {
-            std::string password = readText("Enter Password: ");
-            std::string first = readText("Enter First Name: "), last = readText("Enter Last Name: "),
-                        middle = readText("Enter Surname: ");
+            std::string password = readText("Введите пароль: ");
+            std::string first = readText("Введите имя: "), last = readText("Введите фамилию: "),
+                        middle = readText("Введите отчество: ");
             for (auto p : patients) {
                 if (p->getFirstName() == first && p->getLastName() == last && p->getSurname() == middle) {
-                    throw Clinic::DataError("Patient with this full name already exists.");
+                    throw Clinic::DataError("Пациент с такими ФИО уже существует.");
                 }
             }
             auto patient = Clinic::ApplicationState::instance().users.create<Patient>(generateID(), password,
@@ -721,22 +699,22 @@ void registratorMenu(Registrator* reg, std::vector<Ticket>& tickets, std::vector
             users.push_back(patient);
             reg->addPatient(patient);
             findCard(patient, *allMedcards);
-            std::cout << "Generated ID: " << patient->getUserID() << "\nPatient added successfully.\n";
+            std::cout << "Присвоенный идентификатор: " << patient->getUserID() << "\nПациент успешно добавлен.\n";
         } else if (choice >= 2 && choice <= 4) {
-            auto patient = reg->viewPatient(readText("Enter patient last name: "));
+            auto patient = reg->viewPatient(readText("Введите фамилию пациента: "));
             if (!patient) {
-                std::cout << "Patient not found.\n";
+                std::cout << "Пациент не найден.\n";
                 continue;
             }
             patient->displayInfo();
             if (choice == 2) {
-                std::string first = readText("Enter new first name: "),
-                            last = readText("Enter new last name: "),
-                            middle = readText("Enter new surname: ");
+                std::string first = readText("Введите новое имя: "),
+                            last = readText("Введите новую фамилию: "),
+                            middle = readText("Введите новое отчество: ");
                 for (auto p : patients) {
                     if (p != patient && p->getFirstName() == first && p->getLastName() == last &&
                         p->getSurname() == middle) {
-                        throw Clinic::DataError("Patient with this full name already exists.");
+                        throw Clinic::DataError("Пациент с такими ФИО уже существует.");
                     }
                 }
                 auto& card = findCard(patient, *allMedcards);
@@ -746,7 +724,7 @@ void registratorMenu(Registrator* reg, std::vector<Ticket>& tickets, std::vector
                 }
                 card = renamed;
                 reg->editPatient(patient, first, last, middle);
-                std::cout << "Patient updated successfully.\n";
+                std::cout << "Данные пациента успешно обновлены.\n";
             } else if (choice == 3) {
                 bool linked = false;
                 for (const auto& t : tickets) {
@@ -755,7 +733,7 @@ void registratorMenu(Registrator* reg, std::vector<Ticket>& tickets, std::vector
                     }
                 }
                 if (linked || !findCard(patient, *allMedcards).getRecords().empty()) {
-                    std::cout << "Cannot delete patient with tickets or medical records.\n";
+                    std::cout << "Нельзя удалить пациента, у которого есть талоны или медицинские записи.\n";
                     continue;
                 }
                 auto& cards = *allMedcards;
@@ -766,10 +744,10 @@ void registratorMenu(Registrator* reg, std::vector<Ticket>& tickets, std::vector
                 patients.erase(std::remove(patients.begin(), patients.end(), patient), patients.end());
                 users.erase(std::remove(users.begin(), users.end(), patient), users.end());
                 Clinic::ApplicationState::instance().users.remove(patient);
-                std::cout << "Patient deleted successfully.\n";
+                std::cout << "Пациент успешно удалён.\n";
             }
         } else {
-            std::cout << "Invalid choice.\n";
+            std::cout << "Неверный выбор.\n";
             continue;
         }
         savePatientsToFile(patients);
@@ -779,7 +757,7 @@ void registratorMenu(Registrator* reg, std::vector<Ticket>& tickets, std::vector
 }
 
 void conductAppointment(Doctor* doctor, const std::vector<Ticket>& tickets, std::vector<Medcard>& cards) {
-    std::cout << "Enter Ticket Number: ";
+    std::cout << "Введите номер талона: ";
     int number = getInteger();
     const Ticket* selected = nullptr;
     for (const auto& t : tickets) {
@@ -788,7 +766,7 @@ void conductAppointment(Doctor* doctor, const std::vector<Ticket>& tickets, std:
         }
     }
     if (!selected) {
-        throw Clinic::DataError("Ticket not found for this doctor.");
+        throw Clinic::DataError("Талон для этого врача не найден.");
     }
     Patient* patient = selected->getPatient();
     bool firstScreen = true;
@@ -798,8 +776,8 @@ void conductAppointment(Doctor* doctor, const std::vector<Ticket>& tickets, std:
         }
         firstScreen = false;
         clearConsole();
-        std::cout << "\nAppointment Actions:\n1. View Patient's Medcard\n2. Add Record to Medcard\n3. Repeat "
-                     "Appointment\n4. Back\nEnter your choice: ";
+        std::cout << "\nДействия на приёме:\n1. Просмотреть медкарту пациента\n2. Добавить запись в медкарту\n3. Повторный "
+                     "приём\n4. Назад\nВведите номер пункта: ";
         int choice = getInteger();
         if (choice == 4) {
             return;
@@ -807,25 +785,25 @@ void conductAppointment(Doctor* doctor, const std::vector<Ticket>& tickets, std:
         if (choice == 1) {
             findCard(patient, cards).displayMedcard();
         } else if (choice == 2) {
-            std::cout << "Enter Diagnosis: ";
+            std::cout << "Введите диагноз: ";
             std::string diagnosis;
             std::getline(std::cin >> std::ws, diagnosis);
             if (!std::cin) {
-                throw Clinic::InputError("Input closed.");
+                throw Clinic::InputError("Ввод завершён.");
             }
-            std::cout << "Enter Date (day month year): ";
+            std::cout << "Введите дату (день месяц год): ";
             int d = getInteger(), m = getInteger(), y = getInteger();
-            std::cout << "Enter Time (hour minute): ";
+            std::cout << "Введите время (час минута): ";
             int h = getInteger(), min = getInteger();
             findCard(patient, cards).addZapis(Zapis(d, m, y, h, min, doctor, diagnosis));
             saveMedcards(cards);
-            std::cout << "Record added to medcard successfully.\n";
+            std::cout << "Запись успешно добавлена в медкарту.\n";
         } else if (choice == 3) {
             std::vector<Patient*> onePatient{patient};
-            std::cout << "Repeat patient ID: " << patient->getUserID() << '\n';
+            std::cout << "Идентификатор пациента для повторного приёма: " << patient->getUserID() << '\n';
             createTicket(*allTickets, *allDoctors, onePatient);
         } else {
-            std::cout << "Invalid choice.\n";
+            std::cout << "Неверный выбор.\n";
         }
     }
 }
@@ -838,8 +816,8 @@ void doctorMenu(Doctor* doctor, const std::vector<Ticket>& tickets, std::vector<
         }
         firstScreen = false;
         clearConsole();
-        std::cout << "\nDoctor Menu:\n1. View Personal Data\n2. View Appointments\n3. Conduct "
-                     "Appointment\n4. Logout\nEnter your choice: ";
+        std::cout << "\nМеню врача:\n1. Просмотреть личные данные\n2. Просмотреть записи на приём\n3. Провести "
+                     "приём\n4. Выйти из учётной записи\nВведите номер пункта: ";
         int choice = getInteger();
         if (choice == 4) {
             return;
@@ -855,7 +833,7 @@ void doctorMenu(Doctor* doctor, const std::vector<Ticket>& tickets, std::vector<
             conductAppointment(doctor, tickets, cards);
             firstScreen = true;
         } else {
-            std::cout << "Invalid choice.\n";
+            std::cout << "Неверный выбор.\n";
         }
     }
 }
@@ -868,8 +846,8 @@ void patientMenu(Patient* patient, const std::vector<Ticket>& tickets, const std
         }
         firstScreen = false;
         clearConsole();
-        std::cout << "\nPatient Menu:\n1. View Personal Data\n2. View Tickets\n3. View Medcard\n4. "
-                     "Logout\nEnter your choice: ";
+        std::cout << "\nМеню пациента:\n1. Просмотреть личные данные\n2. Просмотреть талоны\n3. Просмотреть медкарту\n4. "
+                     "Выйти из учётной записи\nВведите номер пункта: ";
         int choice = getInteger();
         if (choice == 4) {
             return;
@@ -888,7 +866,7 @@ void patientMenu(Patient* patient, const std::vector<Ticket>& tickets, const std
                 }
             }
         } else {
-            std::cout << "Invalid choice.\n";
+            std::cout << "Неверный выбор.\n";
         }
     }
 }
@@ -898,7 +876,7 @@ int main() {
         return runProgram();
     } catch (const std::exception& error) {
         Clinic::ApplicationState::instance().users.clear();
-        std::cerr << "Error: " << error.what() << '\n';
+        std::cerr << "Ошибка: " << error.what() << '\n';
         return 1;
     }
 }
